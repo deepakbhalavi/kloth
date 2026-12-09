@@ -5,14 +5,64 @@
  * checks that the order is not yet fulfilled/printed and within the cancel window,
  * then cancels it in Shopify (with automatic refund if prepaid & customer email).
  *
- * Required Vercel Environment Variable:
- *   SHOPIFY_ADMIN_TOKEN  — Shopify Admin API Access Token (scopes: read_orders, write_orders)
+ * Required Vercel Environment Variables (either Option A or Option B):
+ *   Option A (Shopify Dev Dashboard - dev.shopify.com):
+ *     SHOPIFY_CLIENT_ID     — App Client ID
+ *     SHOPIFY_CLIENT_SECRET — App Client Secret
+ *   Option B (Legacy Custom App):
+ *     SHOPIFY_ADMIN_TOKEN   — shpat_... Admin API Access Token
+ *
  * Optional Environment Variables:
- *   SHOPIFY_STORE_DOMAIN — defaults to '8d2bkw-92.myshopify.com'
+ *   SHOPIFY_STORE_DOMAIN — defaults to 'klothhh.myshopify.com'
  *   CANCEL_WINDOW_HOURS  — defaults to 4 (hours after order placement)
  */
 
 const API_VERSION = '2025-01';
+
+let cachedToken = '';
+let cachedTokenExpiry = 0;
+
+async function getAdminToken(domain) {
+  if (process.env.SHOPIFY_ADMIN_TOKEN) {
+    return process.env.SHOPIFY_ADMIN_TOKEN;
+  }
+
+  const clientId = process.env.SHOPIFY_CLIENT_ID;
+  const clientSecret = process.env.SHOPIFY_CLIENT_SECRET;
+  if (!clientId || !clientSecret) return '';
+
+  if (cachedToken && Date.now() < cachedTokenExpiry) {
+    return cachedToken;
+  }
+
+  const body = new URLSearchParams({
+    grant_type: 'client_credentials',
+    client_id: clientId,
+    client_secret: clientSecret,
+  });
+
+  const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: body.toString(),
+  });
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Shopify token exchange failed (${res.status}): ${text.slice(0, 160)}`);
+  }
+
+  const data = await res.json();
+  if (!data.access_token) {
+    throw new Error('Shopify did not return an access_token.');
+  }
+
+  cachedToken = data.access_token;
+  // Refresh slightly before expiry (default 24h)
+  const expiresInSec = Number(data.expires_in || 3600);
+  cachedTokenExpiry = Date.now() + Math.max(60, expiresInSec - 120) * 1000;
+  return cachedToken;
+}
 
 async function shopifyAdmin(domain, token, query, variables = {}) {
   const res = await fetch(`https://${domain}/admin/api/${API_VERSION}/graphql.json`, {
@@ -42,9 +92,18 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed.' });
   }
 
-  const token = process.env.SHOPIFY_ADMIN_TOKEN;
-  const domain = process.env.SHOPIFY_STORE_DOMAIN || '8d2bkw-92.myshopify.com';
+  const domain = process.env.SHOPIFY_STORE_DOMAIN || 'klothhh.myshopify.com';
   const cancelWindowHours = Number(process.env.CANCEL_WINDOW_HOURS || 4);
+
+  let token = '';
+  try {
+    token = await getAdminToken(domain);
+  } catch (err) {
+    console.error('cancel-order auth error:', err);
+    return res.status(500).json({
+      error: 'Could not authenticate with Shopify. Please use WhatsApp support below.',
+    });
+  }
 
   if (!token) {
     return res.status(503).json({
