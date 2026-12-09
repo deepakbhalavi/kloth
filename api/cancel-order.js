@@ -197,6 +197,7 @@ export default async function handler(req, res) {
         $reason: OrderCancelReason!
         $notifyCustomer: Boolean!
         $restock: Boolean!
+        $refund: Boolean!
         $staffNote: String
       ) {
         orderCancel(
@@ -204,7 +205,7 @@ export default async function handler(req, res) {
           reason: $reason
           notifyCustomer: $notifyCustomer
           restock: $restock
-          refundMethod: { originalPaymentMethodsRefund: true }
+          refund: $refund
           staffNote: $staffNote
         ) {
           job {
@@ -225,6 +226,7 @@ export default async function handler(req, res) {
       reason: 'CUSTOMER',
       notifyCustomer: true,
       restock: true,
+      refund: true,
       staffNote: reason ? `Cancelled by customer via kloth website: ${String(reason).slice(0, 200)}` : 'Cancelled by customer via kloth website',
     });
 
@@ -243,7 +245,9 @@ export default async function handler(req, res) {
   } catch (err) {
     console.error('cancel-order error:', err);
     return res.status(500).json({
-      error: 'Something went wrong while cancelling your order. Please try WhatsApp support below.',
+      error: err?.message
+        ? `Could not cancel order: ${err.message}`
+        : 'Something went wrong while cancelling your order. Please try WhatsApp support below.',
     });
   }
 }
