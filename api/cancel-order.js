@@ -19,9 +19,6 @@
 
 const API_VERSION = '2025-01';
 
-let cachedToken = '';
-let cachedTokenExpiry = 0;
-
 async function getAdminToken(domain) {
   if (process.env.SHOPIFY_ADMIN_TOKEN) {
     return process.env.SHOPIFY_ADMIN_TOKEN;
@@ -30,10 +27,6 @@ async function getAdminToken(domain) {
   const clientId = process.env.SHOPIFY_CLIENT_ID;
   const clientSecret = process.env.SHOPIFY_CLIENT_SECRET;
   if (!clientId || !clientSecret) return '';
-
-  if (cachedToken && Date.now() < cachedTokenExpiry) {
-    return cachedToken;
-  }
 
   const body = new URLSearchParams({
     grant_type: 'client_credentials',
@@ -57,11 +50,7 @@ async function getAdminToken(domain) {
     throw new Error('Shopify did not return an access_token.');
   }
 
-  cachedToken = data.access_token;
-  // Refresh slightly before expiry (default 24h)
-  const expiresInSec = Number(data.expires_in || 3600);
-  cachedTokenExpiry = Date.now() + Math.max(60, expiresInSec - 120) * 1000;
-  return cachedToken;
+  return data.access_token;
 }
 
 async function shopifyAdmin(domain, token, query, variables = {}) {
