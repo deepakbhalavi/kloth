@@ -7,6 +7,7 @@ import ProductDetails from './pages/ProductDetails';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import Sell from './pages/Sell';
+import Support from './pages/Support';
 import Auth from './pages/Auth';
 import NotFound from './pages/NotFound';
 
@@ -31,6 +32,8 @@ export default function App() {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/admin" element={<Sell />} />
           <Route path="/sell" element={<Navigate to="/admin" replace />} />
+          <Route path="/support" element={<Support />} />
+          <Route path="/cancel" element={<Support />} />
           <Route path="*" element={<NotFound />} />
         </Route>
         <Route path="/auth" element={<Auth />} />
