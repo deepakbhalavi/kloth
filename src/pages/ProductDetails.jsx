@@ -7,7 +7,7 @@ import SizeSelector from '../components/product/SizeSelector';
 import EmptyState from '../components/ui/EmptyState';
 import { MAX_QTY, useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
-import { createShopifyCheckout, getProductById, getProducts, getWishlist, toggleWishlistItem } from '../services/storeService';
+import { createShopifyCheckout, getProductById, getProducts, getWishlist, recordCheckoutOrder, toggleWishlistItem } from '../services/storeService';
 import { formatPrice } from '../utils/formatPrice';
 import { evaluateCoupon } from '../utils/pricing';
 
@@ -139,6 +139,22 @@ export default function ProductDetails() {
           [{ variantId: matchedVariant.id, quantity }],
           couponCode
         );
+        recordCheckoutOrder({
+          items: [
+            {
+              productId: product.id,
+              name: product.name,
+              size,
+              color,
+              price: displayPrice,
+              quantity,
+              image: matchedVariant?.image || activeImage || product.image,
+            },
+          ],
+          total: displayPrice * quantity,
+          checkoutUrl,
+          source: 'shopify',
+        });
         window.location.href = checkoutUrl;
       } catch (err) {
         setBuyingNow(false);

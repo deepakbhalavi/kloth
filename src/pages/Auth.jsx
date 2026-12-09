@@ -116,6 +116,9 @@ export default function Auth({ defaultMode }) {
             <Link to="/shop" className="btn-primary w-full">
               Continue Shopping
             </Link>
+            <Link to="/orders" className="btn-outline w-full">
+              My Orders & Tracking
+            </Link>
             <Link to="/cart" className="btn-outline w-full">
               View Cart
             </Link>

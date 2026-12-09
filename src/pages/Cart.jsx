@@ -7,7 +7,7 @@ import PageHeader from '../components/ui/PageHeader';
 import { CartIcon } from '../components/ui/Icons';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
-import { createShopifyCheckout } from '../services/storeService';
+import { createShopifyCheckout, recordCheckoutOrder } from '../services/storeService';
 
 export default function Cart() {
   const { items, count, subtotal, couponCode, updateQuantity, removeItem } = useCart();
@@ -26,6 +26,12 @@ export default function Cart() {
     setRedirecting(true);
     try {
       const checkoutUrl = await createShopifyCheckout(shopifyItems, couponCode);
+      recordCheckoutOrder({
+        items: shopifyItems,
+        total: shopifyItems.reduce((s, i) => s + i.price * i.quantity, 0),
+        checkoutUrl,
+        source: 'shopify',
+      });
       window.location.href = checkoutUrl;
     } catch (err) {
       setRedirecting(false);

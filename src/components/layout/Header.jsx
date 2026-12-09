@@ -9,6 +9,7 @@ import SearchBar from '../ui/SearchBar';
 const links = [
   { to: '/', label: 'Home', end: true },
   { to: '/shop', label: 'Shop' },
+  { to: '/orders', label: 'Orders' },
 ];
 
 const navClass = ({ isActive }) =>

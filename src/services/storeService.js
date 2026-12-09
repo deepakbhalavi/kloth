@@ -7,9 +7,9 @@
  * app does not need to change. Functions are async for that reason.
  */
 import seedCampaigns from '../data/campaigns.json';
-import { createShopifyCheckout, fetchShopifyProducts } from './shopifyService';
+import { SHOPIFY_CONFIG, createShopifyCheckout, fetchShopifyProducts } from './shopifyService';
 
-export { createShopifyCheckout };
+export { SHOPIFY_CONFIG, createShopifyCheckout };
 
 const KEYS = {
   cart: 'kloth_cart',
@@ -19,6 +19,7 @@ const KEYS = {
   admin: 'kloth_admin',
   coupon: 'kloth_coupon',
   wishlist: 'kloth_wishlist',
+  recentOrders: 'kloth_recent_orders',
 };
 
 export const CATEGORIES = ['Men', 'Women', 'T-Shirts'];
@@ -118,16 +119,44 @@ export function toggleWishlistItem(productId) {
   return { saved: !exists, wishlist: next };
 }
 
-/* ---------- Orders (demo only) ---------- */
+/* ---------- Orders & Recent Checkouts ---------- */
+export function getRecentOrders() {
+  return read(KEYS.recentOrders, []);
+}
+
+export function recordCheckoutOrder({ items, total, checkoutUrl = '', source = 'shopify' }) {
+  const entry = {
+    id: `KL${Date.now().toString().slice(-6)}`,
+    source,
+    items: items.map((i) => ({
+      productId: i.productId || i.id || '',
+      name: i.name,
+      size: i.size,
+      color: i.color || '',
+      price: i.price,
+      quantity: i.quantity,
+      image: i.image,
+    })),
+    total,
+    checkoutUrl,
+    createdAt: new Date().toISOString(),
+  };
+  const next = [entry, ...read(KEYS.recentOrders, [])].slice(0, 20);
+  write(KEYS.recentOrders, next);
+  return entry;
+}
+
 export async function placeOrder({ address, items, total }) {
   // Demo: no payment and nothing is sent anywhere.
-  return {
+  const order = {
     orderId: `KL${Date.now().toString().slice(-8)}`,
     address,
     items,
     total,
     placedAt: new Date().toISOString(),
   };
+  recordCheckoutOrder({ items, total, source: 'demo' });
+  return order;
 }
 
 /* ---------- Demo Auth (frontend-only, localStorage) ---------- */

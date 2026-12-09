@@ -8,6 +8,7 @@
 
 export const SHOPIFY_CONFIG = {
   domain: '8d2bkw-92.myshopify.com',
+  accountUrl: 'https://klothhh.myshopify.com/account',
   storefrontAccessToken: '29145cf693422a4f304639269cd044df',
   apiVersion: '2025-01',
 };

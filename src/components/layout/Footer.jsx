@@ -77,6 +77,11 @@ export default function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/orders" className="footer-link hover:text-white">
+                    My Orders
+                  </Link>
+                </li>
+                <li>
                   <Link to="/support" className="footer-link hover:text-white">
                     Cancel / Help
                   </Link>
@@ -191,6 +196,10 @@ export default function Footer() {
             <a href="https://www.kloth.com" target="_blank" rel="noreferrer" className="hover:text-ink">
               www.kloth.com
             </a>
+            <span aria-hidden>·</span>
+            <Link to="/orders" className="hover:text-primary">
+              Track Order
+            </Link>
             <span aria-hidden>·</span>
             <Link to="/support" className="hover:text-primary">
               Cancel / Support
