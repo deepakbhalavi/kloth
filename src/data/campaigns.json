@@ -1,0 +1,44 @@
+[
+  {
+    "id": "season-2026",
+    "badge": "New season · 2026",
+    "headlineLine1": "Less noise.",
+    "headlineLine2": "Better clothes.",
+    "subtitle": "Minimal everyday pieces in honest fabrics, designed to be worn on repeat.",
+    "primaryCta": { "label": "Shop Now", "to": "/shop" },
+    "secondaryCta": { "label": "Explore Men", "to": "/shop?category=Men" },
+    "highlights": ["100% Breathable Fabrics", "Free Delivery ₹1,999+", "15-Day Easy Returns"],
+    "featuredCards": [
+      { "id": "p1", "name": "Essential Tee", "price": 799, "image": "/products/p1.jpg" },
+      { "id": "p2", "name": "Oxford Shirt", "price": 1899, "image": "/products/p2.jpg" }
+    ]
+  },
+  {
+    "id": "season-sale",
+    "badge": "Limited Offer · Up to 20% Off",
+    "headlineLine1": "Season Sale",
+    "headlineLine2": "is live now.",
+    "subtitle": "Refresh your wardrobe with crisp linen, tailored layers, and everyday staples.",
+    "primaryCta": { "label": "Shop the Sale", "to": "/shop?sort=price-asc" },
+    "secondaryCta": { "label": "Explore Women", "to": "/shop?category=Women" },
+    "highlights": ["Code: KLOTH20 (Demo)", "Free Delivery ₹1,999+", "Limited-Time Drop"],
+    "featuredCards": [
+      { "id": "p5", "name": "Linen Midi Dress", "price": 2799, "image": "/products/p5.jpg" },
+      { "id": "p4", "name": "Overshirt Jacket", "price": 3499, "image": "/products/p4.jpg" }
+    ]
+  },
+  {
+    "id": "tees-drop",
+    "badge": "Everyday Essentials · From ₹799",
+    "headlineLine1": "Pure cotton.",
+    "headlineLine2": "Zero clutter.",
+    "subtitle": "Discover our signature crew-neck and pocket tees cut for an effortless fit.",
+    "primaryCta": { "label": "Shop T-Shirts", "to": "/shop?category=T-Shirts" },
+    "secondaryCta": { "label": "View All", "to": "/shop" },
+    "highlights": ["240 GSM Heavyweight", "Organic Cotton", "Unisex Everyday Fit"],
+    "featuredCards": [
+      { "id": "p9", "name": "Pocket Crew Tee", "price": 899, "image": "/products/p9.jpg" },
+      { "id": "p12", "name": "Organic Slim Tee", "price": 849, "image": "/products/p12.jpg" }
+    ]
+  }
+]

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "p1",
+    "name": "Essential Cotton Tee",
+    "category": "T-Shirts",
+    "price": 799,
+    "sizes": ["S", "M", "L", "XL"],
+    "description": "A breathable 100% cotton crew-neck tee with a relaxed fit. Your everyday essential.",
+    "image": "/products/p1.jpg",
+    "featured": true
+  },
+  {
+    "id": "p2",
+    "name": "Oxford Button-Down Shirt",
+    "category": "Men",
+    "price": 1899,
+    "sizes": ["S", "M", "L", "XL", "XXL"],
+    "description": "A classic Oxford shirt in soft woven cotton. Smart enough for work, easy enough for weekends.",
+    "image": "/products/p2.jpg",
+    "featured": true
+  },
+  {
+    "id": "p3",
+    "name": "Tapered Chino Trousers",
+    "category": "Men",
+    "price": 2199,
+    "sizes": ["28", "30", "32", "34", "36"],
+    "description": "Stretch cotton chinos with a modern tapered leg and a clean finish.",
+    "image": "/products/p3.jpg",
+    "featured": false
+  },
+  {
+    "id": "p4",
+    "name": "Lightweight Overshirt Jacket",
+    "category": "Men",
+    "price": 3499,
+    "sizes": ["M", "L", "XL"],
+    "description": "An easy layering piece in brushed twill, with two chest pockets.",
+    "image": "/products/p4.jpg",
+    "featured": true
+  },
+  {
+    "id": "p5",
+    "name": "Linen Midi Dress",
+    "category": "Women",
+    "price": 2799,
+    "sizes": ["XS", "S", "M", "L"],
+    "description": "A flowing midi dress in a breathable linen blend. Made for warm days.",
+    "image": "/products/p5.jpg",
+    "featured": true
+  },
+  {
+    "id": "p6",
+    "name": "Heavyweight Boxy Tee",
+    "category": "T-Shirts",
+    "price": 999,
+    "sizes": ["S", "M", "L", "XL", "XXL"],
+    "description": "A 240 GSM heavyweight tee with a boxy silhouette and dropped shoulders.",
+    "image": "/products/p6.jpg",
+    "featured": true
+  },
+  {
+    "id": "p7",
+    "name": "Relaxed Poplin Shirt",
+    "category": "Women",
+    "price": 1699,
+    "sizes": ["XS", "S", "M", "L", "XL"],
+    "description": "A crisp cotton poplin shirt with an oversized, relaxed fit.",
+    "image": "/products/p7.jpg",
+    "featured": false
+  },
+  {
+    "id": "p8",
+    "name": "Wide-Leg Trousers",
+    "category": "Women",
+    "price": 2399,
+    "sizes": ["XS", "S", "M", "L"],
+    "description": "High-rise wide-leg trousers with a fluid drape and a clean waistband.",
+    "image": "/products/p8.jpg",
+    "featured": false
+  },
+  {
+    "id": "p9",
+    "name": "Pocket Crew Tee",
+    "category": "T-Shirts",
+    "price": 899,
+    "sizes": ["S", "M", "L", "XL"],
+    "description": "A soft jersey tee with a single chest pocket. Simple, clean and versatile.",
+    "image": "/products/p9.jpg",
+    "featured": false
+  },
+  {
+    "id": "p10",
+    "name": "Fleece Pullover Hoodie",
+    "category": "Men",
+    "price": 2599,
+    "sizes": ["S", "M", "L", "XL", "XXL"],
+    "description": "A cosy brushed-fleece hoodie with a kangaroo pocket and ribbed cuffs.",
+    "image": "/products/p10.jpg",
+    "featured": false
+  },
+  {
+    "id": "p11",
+    "name": "Ribbed Slip Dress",
+    "category": "Women",
+    "price": 1999,
+    "sizes": ["XS", "S", "M", "L"],
+    "description": "A minimal ribbed-knit slip dress that layers easily in every season.",
+    "image": "/products/p11.jpg",
+    "featured": false
+  },
+  {
+    "id": "p12",
+    "name": "Organic Slim Tee",
+    "category": "T-Shirts",
+    "price": 849,
+    "sizes": ["XS", "S", "M", "L", "XL"],
+    "description": "A slim-fit tee in certified organic cotton. Soft, light and responsibly made.",
+    "image": "/products/p12.jpg",
+    "featured": false
+  }
+]
