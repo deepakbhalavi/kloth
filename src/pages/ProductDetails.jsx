@@ -5,6 +5,7 @@ import QuantitySelector from '../components/product/QuantitySelector';
 import SizeGuideModal from '../components/product/SizeGuideModal';
 import SizeSelector from '../components/product/SizeSelector';
 import EmptyState from '../components/ui/EmptyState';
+import { useAuth } from '../context/AuthContext';
 import { MAX_QTY, useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { createShopifyCheckout, getProductById, getProducts, getWishlist, recordCheckoutOrder, toggleWishlistItem } from '../services/storeService';
@@ -23,6 +24,7 @@ function getEstimatedDelivery() {
 export default function ProductDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const { addItem, couponCode } = useCart();
   const { showToast } = useToast();
 
@@ -137,7 +139,8 @@ export default function ProductDetails() {
       try {
         const checkoutUrl = await createShopifyCheckout(
           [{ variantId: matchedVariant.id, quantity }],
-          couponCode
+          couponCode,
+          user?.email || ''
         );
         recordCheckoutOrder({
           items: [

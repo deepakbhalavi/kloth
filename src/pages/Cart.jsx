@@ -5,11 +5,13 @@ import OrderSummary from '../components/cart/OrderSummary';
 import EmptyState from '../components/ui/EmptyState';
 import PageHeader from '../components/ui/PageHeader';
 import { CartIcon } from '../components/ui/Icons';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import { useToast } from '../context/ToastContext';
 import { createShopifyCheckout, recordCheckoutOrder } from '../services/storeService';
 
 export default function Cart() {
+  const { user } = useAuth();
   const { items, count, subtotal, couponCode, updateQuantity, removeItem } = useCart();
   const { showToast } = useToast();
   const [redirecting, setRedirecting] = useState(false);
@@ -25,7 +27,7 @@ export default function Cart() {
   const handleShopifyCheckout = async () => {
     setRedirecting(true);
     try {
-      const checkoutUrl = await createShopifyCheckout(shopifyItems, couponCode);
+      const checkoutUrl = await createShopifyCheckout(shopifyItems, couponCode, user?.email || '');
       recordCheckoutOrder({
         items: shopifyItems,
         total: shopifyItems.reduce((s, i) => s + i.price * i.quantity, 0),

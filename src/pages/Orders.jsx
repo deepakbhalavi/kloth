@@ -29,6 +29,9 @@ export default function Orders() {
 
   const [email, setEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
   const [activeEmail, setActiveEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
+  const [showEmailForm, setShowEmailForm] = useState(
+    () => !(user?.email || localStorage.getItem(EMAIL_STORAGE_KEY))
+  );
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -59,6 +62,7 @@ export default function Orders() {
       } else {
         setOrders(data.orders || []);
         setActiveEmail(clean);
+        setShowEmailForm(false);
         try {
           localStorage.setItem(EMAIL_STORAGE_KEY, clean);
         } catch {}
@@ -70,6 +74,15 @@ export default function Orders() {
       setLoading(false);
     }
   }, []);
+
+  // Auto-sync if user signs in via Join KLOTH
+  useEffect(() => {
+    if (user?.email && user.email !== activeEmail) {
+      setEmail(user.email);
+      setActiveEmail(user.email);
+      setShowEmailForm(false);
+    }
+  }, [user?.email, activeEmail]);
 
   // Auto-load orders when an email is already known (signed in or previously entered)
   useEffect(() => {
@@ -136,29 +149,66 @@ export default function Orders() {
         <PageHeader
           title="My Orders"
           subtitle="Track your shipments or cancel eligible orders with one click."
-        />
-
-        {/* Email bar to load the buyer's real orders automatically */}
-        <form
-          onSubmit={handleSearchSubmit}
-          noValidate
-          className="mb-8 flex flex-col gap-2.5 sm:flex-row"
         >
-          <input
-            type="email"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              if (error) setError('');
-            }}
-            placeholder="Enter your checkout email to view your orders"
-            aria-label="Checkout email"
-            className={`input flex-1 ${error ? 'input-error' : ''}`}
-          />
-          <button type="submit" disabled={loading} className="btn-dark shrink-0 px-6">
-            {loading ? 'Loading…' : 'Show Orders'}
-          </button>
-        </form>
+          {activeEmail && !showEmailForm && (
+            <button
+              type="button"
+              onClick={() => setShowEmailForm(true)}
+              className="cursor-pointer text-xs font-medium text-muted underline-offset-4 hover:text-primary hover:underline"
+            >
+              {activeEmail} · Switch
+            </button>
+          )}
+        </PageHeader>
+
+        {/* Only shown if not signed in / no saved email yet (or when clicking Switch) */}
+        {showEmailForm && (
+          <div className="mb-8 rounded-2xl border border-line bg-soft/40 p-5 sm:p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-semibold text-ink">
+                {activeEmail ? 'Check orders for another email' : 'Sign in or enter your checkout email once'}
+              </p>
+              {activeEmail && (
+                <button
+                  type="button"
+                  onClick={() => setShowEmailForm(false)}
+                  className="cursor-pointer text-xs font-medium text-muted hover:text-ink"
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+            <form
+              onSubmit={handleSearchSubmit}
+              noValidate
+              className="mt-3 flex flex-col gap-2.5 sm:flex-row"
+            >
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (error) setError('');
+                }}
+                placeholder="Enter your checkout email"
+                aria-label="Checkout email"
+                className={`input flex-1 bg-white ${error ? 'input-error' : ''}`}
+              />
+              <button type="submit" disabled={loading} className="btn-dark shrink-0 px-6">
+                {loading ? 'Loading…' : 'Show My Orders'}
+              </button>
+            </form>
+            {!user && (
+              <p className="mt-3 text-xs text-muted">
+                Or{' '}
+                <Link to="/auth" className="font-semibold text-primary hover:underline">
+                  sign in with Join KLOTH
+                </Link>{' '}
+                so your orders always appear automatically without typing your email.
+              </p>
+            )}
+          </div>
+        )}
 
         {error && (
           <div

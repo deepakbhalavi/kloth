@@ -152,7 +152,7 @@ export async function fetchShopifyProducts(force = false) {
  * Redirecting to the returned checkoutUrl sends the buyer to Shopify Checkout,
  * where confirmed/paid orders automatically sync to Qikink.
  */
-export async function createShopifyCheckout(items, couponCode = '') {
+export async function createShopifyCheckout(items, couponCode = '', buyerEmail = '') {
   const lines = items
     .filter((i) => i.variantId)
     .map((i) => ({
@@ -182,6 +182,9 @@ export async function createShopifyCheckout(items, couponCode = '') {
   const input = { lines };
   if (couponCode?.trim()) {
     input.discountCodes = [couponCode.trim().toUpperCase()];
+  }
+  if (buyerEmail?.trim()) {
+    input.buyerIdentity = { email: buyerEmail.trim().toLowerCase() };
   }
 
   const data = await storefrontFetch(mutation, { input });
