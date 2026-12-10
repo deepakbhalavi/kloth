@@ -129,9 +129,6 @@ export default async function handler(req, res) {
               cancelledAt
               displayFulfillmentStatus
               displayFinancialStatus
-              customer {
-                email
-              }
             }
           }
         }
@@ -150,11 +147,11 @@ export default async function handler(req, res) {
     const order = edges
       .map((e) => e.node)
       .find((o) => {
-        const orderEmails = [o.email, o.customer?.email].filter(Boolean).map((e) => e.toLowerCase());
+        const orderEmail = (o.email || '').toLowerCase();
         const matchesId =
           o.name?.toLowerCase() === normalizedNum.toLowerCase() ||
           o.confirmationNumber?.toLowerCase() === rawToken.toLowerCase();
-        return matchesId && orderEmails.includes(cleanEmail);
+        return matchesId && orderEmail === cleanEmail;
       });
 
     if (!order) {
