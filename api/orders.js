@@ -138,12 +138,12 @@ export default async function handler(req, res) {
   `;
 
   try {
-    const data = await shopifyAdmin(domain, token, query, { q: `email:${cleanEmail}` });
+    const data = await shopifyAdmin(domain, token, query, { q: `email:"${cleanEmail}"` });
     const blockedStatuses = ['FULFILLED', 'PARTIALLY_FULFILLED', 'IN_PROGRESS', 'ON_HOLD'];
 
     const orders = (data?.orders?.edges || [])
       .map((e) => e.node)
-      .filter((o) => (o.email || '').toLowerCase() === cleanEmail)
+      .filter((o) => (o.email || '').trim().toLowerCase() === cleanEmail)
       .map((o) => {
         const trackingList = (o.fulfillments || []).flatMap((f) => f.trackingInfo || []);
         const tracking = trackingList[0] || null;

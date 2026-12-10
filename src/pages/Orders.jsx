@@ -75,16 +75,26 @@ export default function Orders() {
     }
   }, []);
 
-  // Auto-sync if user signs in via Join KLOTH
+  // Keep orders email strictly synced with the currently signed-in account
   useEffect(() => {
-    if (user?.email && user.email !== activeEmail) {
-      setEmail(user.email);
-      setActiveEmail(user.email);
+    if (user?.email) {
+      const nextEmail = user.email.trim().toLowerCase();
+      setEmail(nextEmail);
+      setActiveEmail(nextEmail);
       setShowEmailForm(false);
+    } else {
+      const saved = localStorage.getItem(EMAIL_STORAGE_KEY) || '';
+      if (!saved) {
+        setEmail('');
+        setActiveEmail('');
+        setOrders([]);
+        setHasLoaded(false);
+        setShowEmailForm(true);
+      }
     }
-  }, [user?.email, activeEmail]);
+  }, [user?.email]);
 
-  // Auto-load orders when an email is already known (signed in or previously entered)
+  // Auto-load orders whenever activeEmail is set
   useEffect(() => {
     if (activeEmail) {
       loadOrders(activeEmail);
@@ -149,17 +159,33 @@ export default function Orders() {
         <PageHeader
           title="My Orders"
           subtitle="Track your shipments or cancel eligible orders with one click."
-        >
-          {activeEmail && !showEmailForm && (
-            <button
-              type="button"
-              onClick={() => setShowEmailForm(true)}
-              className="cursor-pointer text-xs font-medium text-muted underline-offset-4 hover:text-primary hover:underline"
-            >
-              {activeEmail} · Switch
-            </button>
-          )}
-        </PageHeader>
+        />
+
+        {/* Clear indicator of which email's orders are shown + Refresh & Switch */}
+        {activeEmail && !showEmailForm && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-soft/50 px-4 py-3 text-xs">
+            <span className="text-muted">
+              Showing orders for <span className="font-semibold text-ink">{activeEmail}</span>
+            </span>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => loadOrders(activeEmail)}
+                className="cursor-pointer font-semibold text-ink hover:text-primary"
+              >
+                {loading ? 'Refreshing…' : '↻ Refresh'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowEmailForm(true)}
+                className="cursor-pointer font-semibold text-primary hover:underline"
+              >
+                Switch email
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Only shown if not signed in / no saved email yet (or when clicking Switch) */}
         {showEmailForm && (

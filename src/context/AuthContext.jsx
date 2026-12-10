@@ -8,18 +8,27 @@ export function AuthProvider({ children }) {
 
   const signIn = async (creds) => {
     const session = await signInDemo(creds);
+    try {
+      localStorage.setItem('kloth_orders_email', session.email);
+    } catch {}
     setUser(session);
     return session;
   };
 
   const signUp = async (data) => {
     const session = await signUpDemo(data);
+    try {
+      localStorage.setItem('kloth_orders_email', session.email);
+    } catch {}
     setUser(session);
     return session;
   };
 
   const signOut = async () => {
     await signOutDemo();
+    try {
+      localStorage.removeItem('kloth_orders_email');
+    } catch {}
     setUser(null);
   };
 
