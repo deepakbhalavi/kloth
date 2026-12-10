@@ -1,238 +1,354 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import EmptyState from '../components/ui/EmptyState';
+import { CloseIcon } from '../components/ui/Icons';
 import PageHeader from '../components/ui/PageHeader';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { SHOPIFY_CONFIG, getRecentOrders } from '../services/storeService';
+import { SHOPIFY_CONFIG } from '../services/storeService';
 import { formatPrice } from '../utils/formatPrice';
 
-const STEPS = [
-  { step: '01', title: 'Order Confirmed', desc: 'Confirmation email sent with your Order ID.' },
-  { step: '02', title: 'Printed & Packed', desc: 'Freshly printed and quality-checked by kloth.' },
-  { step: '03', title: 'Shipped', desc: 'Live courier tracking link emailed & SMSed to you.' },
-  { step: '04', title: 'Delivered', desc: 'Arrives at your doorstep in 3–5 business days.' },
-];
+const EMAIL_STORAGE_KEY = 'kloth_orders_email';
+
+function statusBadge(order) {
+  if (order.cancelledAt) {
+    return { label: 'Cancelled', cls: 'bg-primary/10 text-primary' };
+  }
+  if (order.fulfillmentStatus === 'FULFILLED') {
+    return { label: 'Shipped', cls: 'bg-ink text-white' };
+  }
+  if (order.fulfillmentStatus === 'IN_PROGRESS' || order.fulfillmentStatus === 'PARTIALLY_FULFILLED') {
+    return { label: 'Printing / Packing', cls: 'bg-soft text-ink' };
+  }
+  return { label: 'Confirmed', cls: 'bg-soft text-ink' };
+}
 
 export default function Orders() {
+  const { user } = useAuth();
   const { showToast } = useToast();
-  const [recent] = useState(() => getRecentOrders());
-  const [orderId, setOrderId] = useState('');
-  const [error, setError] = useState('');
 
-  const handleWhatsAppTrack = (e) => {
-    e.preventDefault();
-    const clean = orderId.trim();
-    if (!clean) {
-      setError('Please enter your Order ID (e.g. #1001 or #GNX39GPKH).');
+  const [email, setEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
+  const [activeEmail, setActiveEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
+  const [orders, setOrders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [hasLoaded, setHasLoaded] = useState(false);
+
+  // Confirmation modal state
+  const [confirmOrder, setConfirmOrder] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
+
+  const loadOrders = useCallback(async (targetEmail) => {
+    const clean = (targetEmail || '').trim().toLowerCase();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setError('Please enter a valid email address.');
       return;
     }
+    setLoading(true);
     setError('');
-    const msg = `Hi kloth team, please share the live shipment tracking update for my Order ID: ${clean}`;
-    window.open(
-      `https://wa.me/917972341610?text=${encodeURIComponent(msg)}`,
-      '_blank',
-      'noopener,noreferrer'
-    );
-    showToast('Opening WhatsApp for tracking update');
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: clean }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data.error || 'Could not load orders right now.');
+        setOrders([]);
+      } else {
+        setOrders(data.orders || []);
+        setActiveEmail(clean);
+        try {
+          localStorage.setItem(EMAIL_STORAGE_KEY, clean);
+        } catch {}
+      }
+      setHasLoaded(true);
+    } catch {
+      setError('Could not connect to the server. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  // Auto-load orders when an email is already known (signed in or previously entered)
+  useEffect(() => {
+    if (activeEmail) {
+      loadOrders(activeEmail);
+    }
+  }, [activeEmail, loadOrders]);
+
+  // Close modal on Escape
+  useEffect(() => {
+    if (!confirmOrder) return;
+    const onKey = (e) => {
+      if (e.key === 'Escape' && !cancelling) setConfirmOrder(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [confirmOrder, cancelling]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    loadOrders(email);
+  };
+
+  const handleConfirmCancel = async () => {
+    if (!confirmOrder || cancelling) return;
+    setCancelling(true);
+    try {
+      const res = await fetch('/api/cancel-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderNumber: confirmOrder.name,
+          email: confirmOrder.email || activeEmail,
+          reason: 'Cancelled by customer from Orders list',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        showToast(data.error || 'Could not cancel this order.', 'error');
+        setConfirmOrder(null);
+        return;
+      }
+
+      // Immediately update the order in the list
+      setOrders((prev) =>
+        prev.map((o) =>
+          o.id === confirmOrder.id
+            ? { ...o, cancelledAt: new Date().toISOString(), canCancel: false, cancelBlockedReason: 'Cancelled' }
+            : o
+        )
+      );
+      showToast(`Order ${confirmOrder.name} cancelled`);
+      setConfirmOrder(null);
+    } catch {
+      showToast('Network error while cancelling order.', 'error');
+    } finally {
+      setCancelling(false);
+    }
   };
 
   return (
     <div className="container-k">
-      <PageHeader
-        title="Orders & Tracking"
-        subtitle="View your confirmed kloth orders, invoices, and live courier shipment tracking."
-      />
+      <div className="mx-auto max-w-3xl">
+        <PageHeader
+          title="My Orders"
+          subtitle="Track your shipments or cancel eligible orders with one click."
+        />
 
-      {/* Top 2-column Tracking Hub */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Live Shopify Order History & Courier Tracking */}
-        <div className="relative overflow-hidden rounded-2xl bg-primary p-7 text-white sm:p-9 lg:col-span-7">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-20 -right-20 h-64 w-64 rounded-full bg-white/10 blur-3xl"
+        {/* Email bar to load the buyer's real orders automatically */}
+        <form
+          onSubmit={handleSearchSubmit}
+          noValidate
+          className="mb-8 flex flex-col gap-2.5 sm:flex-row"
+        >
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              if (error) setError('');
+            }}
+            placeholder="Enter your checkout email to view your orders"
+            aria-label="Checkout email"
+            className={`input flex-1 ${error ? 'input-error' : ''}`}
           />
-          <div className="relative">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-[0.18em] uppercase">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" aria-hidden />
-              Live Shipment Status
-            </span>
-            <h2 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">
-              Track all your kloth orders
-            </h2>
-            <p className="mt-2.5 max-w-lg text-sm leading-relaxed text-white/85">
-              Sign in with the email you used at checkout (instant 6-digit code — no password needed) to view every
-              order, status, invoice, and live courier tracking link.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href={SHOPIFY_CONFIG.accountUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn-white group px-6 py-3 shadow-sm"
-              >
-                View Live Orders & Tracking
-                <span className="transition-transform duration-200 group-hover:translate-x-1" aria-hidden>
-                  ↗
-                </span>
-              </a>
-              <Link
-                to="/support"
-                className="btn border border-white/35 bg-white/10 px-5 py-3 text-white hover:bg-white/20"
-              >
-                Cancel / Return Help
-              </Link>
-            </div>
+          <button type="submit" disabled={loading} className="btn-dark shrink-0 px-6">
+            {loading ? 'Loading…' : 'Show Orders'}
+          </button>
+        </form>
+
+        {error && (
+          <div
+            role="alert"
+            className="mb-6 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm text-primary"
+          >
+            {error}
           </div>
-        </div>
+        )}
 
-        {/* Quick Track by Order ID */}
-        <div className="flex flex-col justify-between rounded-2xl border border-line bg-white p-7 sm:p-8 lg:col-span-5">
-          <div>
-            <p className="text-xs font-bold tracking-[0.18em] uppercase text-primary">Quick Track</p>
-            <h2 className="mt-2 text-xl font-bold tracking-tight">Have an Order ID?</h2>
-            <p className="mt-2 text-sm text-muted">
-              Enter your Order ID from your confirmation email to get a direct WhatsApp tracking update from our team.
-            </p>
-
-            <form onSubmit={handleWhatsAppTrack} noValidate className="mt-5 space-y-3">
-              <input
-                type="text"
-                value={orderId}
-                onChange={(e) => {
-                  setOrderId(e.target.value);
-                  if (error) setError('');
-                }}
-                placeholder="Order ID (e.g. #1001 or #GNX39GPKH)"
-                aria-label="Order ID"
-                className={`input ${error ? 'input-error' : ''}`}
-              />
-              {error && (
-                <p className="text-xs text-primary" role="alert">
-                  {error}
-                </p>
-              )}
-              <button type="submit" className="btn-dark w-full py-3">
-                Get Tracking on WhatsApp →
-              </button>
-            </form>
-          </div>
-          <p className="mt-4 text-xs text-muted">
-            Support: <a href="tel:7972341610" className="font-semibold text-ink hover:text-primary">7972341610</a> ·{' '}
-            <a href="mailto:kloth@gmail.com" className="font-semibold text-ink hover:text-primary">kloth@gmail.com</a>
-          </p>
-        </div>
-      </div>
-
-      {/* 4-Step Shipment Journey */}
-      <section className="mt-12">
-        <h2 className="text-sm font-bold tracking-[0.16em] uppercase text-muted">How your order ships</h2>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s) => (
-            <div key={s.step} className="rounded-2xl border border-line bg-soft/40 p-5">
-              <span className="font-mono text-xs font-bold text-primary">{s.step}</span>
-              <h3 className="mt-2 text-sm font-bold text-ink">{s.title}</h3>
-              <p className="mt-1 text-xs leading-relaxed text-muted">{s.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Recent Orders Started From This Device */}
-      <section className="mt-14">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Recent Orders on This Device</h2>
-            <p className="mt-1 text-xs text-muted sm:text-sm">
-              Orders you started from this browser. Open live Shopify tracking for real-time courier updates.
-            </p>
-          </div>
-          <Link to="/shop" className="text-sm font-medium text-primary hover:underline">
-            Continue shopping →
-          </Link>
-        </div>
-
-        {recent.length === 0 ? (
+        {/* Single-Column Vertical Order List */}
+        {loading ? (
+          <div className="py-16 text-center text-sm text-muted">Loading your orders…</div>
+        ) : !hasLoaded ? (
           <EmptyState
-            title="No recent orders on this device"
-            message="Once you place an order, it will appear here along with quick links to track your shipment."
-            actionLabel="Start Shopping"
+            title="View your kloth orders"
+            message="Enter the email you used at checkout above to see your orders, live tracking, and one-click cancellation."
+          />
+        ) : orders.length === 0 ? (
+          <EmptyState
+            title="No orders found"
+            message={`We couldn't find any orders for ${activeEmail}. Double-check the email used at checkout or start shopping.`}
+            actionLabel="Go to Shop"
             actionTo="/shop"
           />
         ) : (
           <ul className="space-y-4">
-            {recent.map((order) => (
-              <li
-                key={order.id}
-                className="rounded-2xl border border-line bg-white p-5 transition-shadow hover:shadow-xs sm:p-6"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-                      {order.source === 'shopify' ? 'Shopify Order' : 'Demo Order'}
-                    </span>
-                    <span className="text-xs text-muted">
-                      {new Date(order.createdAt).toLocaleString('en-IN', {
-                        day: 'numeric',
-                        month: 'short',
-                        year: 'numeric',
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4">
-                    <span className="text-sm font-bold text-ink">{formatPrice(order.total)}</span>
-                    {order.source === 'shopify' && (
-                      <a
-                        href={SHOPIFY_CONFIG.accountUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-xs font-semibold text-primary hover:underline"
-                      >
-                        Track Shipment ↗
-                      </a>
-                    )}
-                    <Link to="/support" className="text-xs font-medium text-muted hover:text-ink">
-                      Cancel / Help
-                    </Link>
-                  </div>
-                </div>
-
-                <ul className="mt-4 divide-y divide-line">
-                  {order.items.map((item, idx) => (
-                    <li key={`${order.id}-${idx}`} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
-                      <img
-                        src={item.image}
-                        alt={item.name}
-                        className="h-16 w-14 shrink-0 rounded-lg bg-soft object-cover"
-                      />
-                      <div className="min-w-0 flex-1">
-                        {item.productId ? (
-                          <Link
-                            to={`/product/${item.productId}`}
-                            className="block truncate text-sm font-semibold text-ink hover:text-primary"
-                          >
-                            {item.name}
-                          </Link>
-                        ) : (
-                          <p className="truncate text-sm font-semibold text-ink">{item.name}</p>
-                        )}
-                        <p className="mt-0.5 text-xs text-muted">
-                          Size: {item.size}
-                          {item.color ? ` · Color: ${item.color}` : ''} · Qty: {item.quantity}
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-semibold text-ink">
-                        {formatPrice(item.price * item.quantity)}
+            {orders.map((order) => {
+              const badge = statusBadge(order);
+              return (
+                <li
+                  key={order.id}
+                  className="rounded-2xl border border-line bg-white p-5 transition-shadow hover:shadow-xs sm:p-6"
+                >
+                  {/* Order Top Row */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-base font-bold text-ink">{order.name}</span>
+                      <span className={`rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}`}>
+                        {badge.label}
                       </span>
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ))}
+                      <span className="text-xs text-muted">
+                        {new Date(order.createdAt).toLocaleString('en-IN', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                      </span>
+                    </div>
+                    <span className="text-base font-bold text-ink">{formatPrice(order.total)}</span>
+                  </div>
+
+                  {/* Line Items */}
+                  <ul className="mt-4 divide-y divide-line">
+                    {order.items.map((item, idx) => (
+                      <li key={`${order.id}-${idx}`} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
+                        {item.image ? (
+                          <img
+                            src={item.image}
+                            alt={item.title}
+                            className="h-16 w-14 shrink-0 rounded-lg bg-soft object-cover"
+                          />
+                        ) : (
+                          <div className="h-16 w-14 shrink-0 rounded-lg bg-soft" />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-semibold text-ink">{item.title}</p>
+                          <p className="mt-0.5 text-xs text-muted">
+                            {item.variantTitle ? `${item.variantTitle} · ` : ''}Qty {item.quantity}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm font-semibold text-ink">
+                          {formatPrice(item.price * item.quantity)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+
+                  {/* Order Actions Row */}
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+                    <div className="flex flex-wrap items-center gap-4 text-xs">
+                      {order.tracking?.url ? (
+                        <a
+                          href={order.tracking.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-semibold text-primary hover:underline"
+                        >
+                          Track Shipment ({order.tracking.company || order.tracking.number}) ↗
+                        </a>
+                      ) : (
+                        <a
+                          href={SHOPIFY_CONFIG.accountUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-muted hover:text-ink hover:underline"
+                        >
+                          View Shipment Status ↗
+                        </a>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                      {order.canCancel ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmOrder(order)}
+                          className="cursor-pointer rounded-full border border-primary px-4 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-primary hover:text-white"
+                        >
+                          Cancel Order
+                        </button>
+                      ) : !order.cancelledAt ? (
+                        <Link
+                          to="/support"
+                          className="text-xs font-medium text-muted hover:text-primary hover:underline"
+                        >
+                          {order.cancelBlockedReason ? `${order.cancelBlockedReason} · Help` : 'Need help?'}
+                        </Link>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </section>
+      </div>
+
+      {/* Cancel Order Confirmation Pop-up Modal */}
+      {confirmOrder && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cancel-modal-title"
+          onClick={() => !cancelling && setConfirmOrder(null)}
+        >
+          <div
+            className="auth-card-in w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl sm:p-7"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-bold uppercase text-primary">
+                  Confirm Cancellation
+                </span>
+                <h2 id="cancel-modal-title" className="mt-2.5 text-xl font-bold tracking-tight text-ink">
+                  Cancel order {confirmOrder.name}?
+                </h2>
+              </div>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => setConfirmOrder(null)}
+                aria-label="Close"
+                className="cursor-pointer rounded-lg p-1.5 text-muted hover:bg-soft hover:text-ink"
+              >
+                <CloseIcon className="h-5 w-5" />
+              </button>
+            </div>
+
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              Are you sure you want to cancel order <span className="font-semibold text-ink">{confirmOrder.name}</span>{' '}
+              ({formatPrice(confirmOrder.total)})? This action cannot be undone. Prepaid orders are refunded
+              automatically.
+            </p>
+
+            <div className="mt-6 flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => setConfirmOrder(null)}
+                className="btn-outline px-5 py-2.5 text-sm"
+              >
+                Keep Order
+              </button>
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={handleConfirmCancel}
+                className="btn-primary px-5 py-2.5 text-sm"
+              >
+                {cancelling ? 'Cancelling…' : 'Yes, Cancel Order'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
