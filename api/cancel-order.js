@@ -21,7 +21,7 @@ const API_VERSION = '2025-01';
 
 async function getAdminToken(domain) {
   if (process.env.SHOPIFY_ADMIN_TOKEN) {
-    return process.env.SHOPIFY_ADMIN_TOKEN;
+    return { token: process.env.SHOPIFY_ADMIN_TOKEN, scope: 'admin_token' };
   }
 
   const clientId = process.env.SHOPIFY_CLIENT_ID;
@@ -50,7 +50,7 @@ async function getAdminToken(domain) {
     throw new Error('Shopify did not return an access_token.');
   }
 
-  return data.access_token;
+  return { token: data.access_token, scope: data.scope || '' };
 }
 
 async function shopifyAdmin(domain, token, query, variables = {}) {
@@ -85,8 +85,11 @@ export default async function handler(req, res) {
   const cancelWindowHours = Number(process.env.CANCEL_WINDOW_HOURS || 4);
 
   let token = '';
+  let grantedScope = '';
   try {
-    token = await getAdminToken(domain);
+    const auth = await getAdminToken(domain);
+    token = auth?.token || '';
+    grantedScope = auth?.scope || '';
   } catch (err) {
     console.error('cancel-order auth error:', err);
     return res.status(500).json({
@@ -233,9 +236,13 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('cancel-order error:', err);
+    const scopeHint =
+      err?.message?.toLowerCase().includes('access denied') && grantedScope !== 'admin_token'
+        ? ` (Granted scopes on token: ${grantedScope || 'none'})`
+        : '';
     return res.status(500).json({
       error: err?.message
-        ? `Could not cancel order: ${err.message}`
+        ? `Could not cancel order: ${err.message}${scopeHint}`
         : 'Something went wrong while cancelling your order. Please try WhatsApp support below.',
     });
   }
