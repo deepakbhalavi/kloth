@@ -107,6 +107,11 @@ export default async function handler(req, res) {
                 currencyCode
               }
             }
+            shippingAddress {
+              city
+              province
+              country
+            }
             fulfillments(first: 5) {
               trackingInfo {
                 number
@@ -127,6 +132,9 @@ export default async function handler(req, res) {
                   }
                   image {
                     url
+                  }
+                  product {
+                    handle
                   }
                 }
               }
@@ -154,6 +162,11 @@ export default async function handler(req, res) {
           !blockedStatuses.includes(o.displayFulfillmentStatus) &&
           withinWindow;
 
+        const addr = o.shippingAddress;
+        const shipTo = addr
+          ? [addr.city, addr.province, addr.country].filter(Boolean).join(', ')
+          : 'India';
+
         return {
           id: o.id,
           name: o.name,
@@ -163,6 +176,7 @@ export default async function handler(req, res) {
           fulfillmentStatus: o.displayFulfillmentStatus,
           financialStatus: o.displayFinancialStatus,
           total: Math.round(Number(o.totalPriceSet?.shopMoney?.amount || 0)),
+          shipTo,
           canCancel,
           cancelBlockedReason: o.cancelledAt
             ? 'Cancelled'
@@ -184,6 +198,7 @@ export default async function handler(req, res) {
             quantity: li.node.quantity,
             price: Math.round(Number(li.node.originalUnitPriceSet?.shopMoney?.amount || 0)),
             image: li.node.image?.url || '',
+            productId: li.node.product?.handle ? `sp_${li.node.product.handle}` : '',
           })),
         };
       });
