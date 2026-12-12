@@ -68,7 +68,7 @@ export default function Auth({ defaultMode }) {
     try {
       const session = await signIn(signInVals);
       showToast(`Welcome back, ${session.fullName.split(' ')[0]}!`);
-      navigate('/shop');
+      navigate(location.state?.from || '/shop');
     } catch (err) {
       setFormError(err.message || 'Could not sign in.');
     } finally {
@@ -87,7 +87,7 @@ export default function Auth({ defaultMode }) {
     try {
       const session = await signUp(signUpVals);
       showToast(`Account created — welcome, ${session.fullName.split(' ')[0]}!`);
-      navigate('/shop');
+      navigate(location.state?.from || '/shop');
     } catch (err) {
       setFormError(err.message || 'Could not create account.');
     } finally {

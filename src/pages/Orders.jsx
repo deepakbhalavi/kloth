@@ -8,8 +8,6 @@ import { useToast } from '../context/ToastContext';
 import { SHOPIFY_CONFIG } from '../services/storeService';
 import { formatPrice } from '../utils/formatPrice';
 
-const EMAIL_STORAGE_KEY = 'kloth_orders_email';
-
 function statusBadge(order) {
   if (order.cancelledAt) {
     return { label: 'Cancelled', cls: 'bg-primary/10 text-primary' };
@@ -27,11 +25,6 @@ export default function Orders() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const [email, setEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
-  const [activeEmail, setActiveEmail] = useState(() => user?.email || localStorage.getItem(EMAIL_STORAGE_KEY) || '');
-  const [showEmailForm, setShowEmailForm] = useState(
-    () => !(user?.email || localStorage.getItem(EMAIL_STORAGE_KEY))
-  );
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -43,10 +36,7 @@ export default function Orders() {
 
   const loadOrders = useCallback(async (targetEmail) => {
     const clean = (targetEmail || '').trim().toLowerCase();
-    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      setError('Please enter a valid email address.');
-      return;
-    }
+    if (!clean) return;
     setLoading(true);
     setError('');
     try {
@@ -57,15 +47,10 @@ export default function Orders() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Could not load orders right now.');
+        setError(data.error || 'Could not load your orders right now.');
         setOrders([]);
       } else {
         setOrders(data.orders || []);
-        setActiveEmail(clean);
-        setShowEmailForm(false);
-        try {
-          localStorage.setItem(EMAIL_STORAGE_KEY, clean);
-        } catch {}
       }
       setHasLoaded(true);
     } catch {
@@ -75,31 +60,16 @@ export default function Orders() {
     }
   }, []);
 
-  // Keep orders email strictly synced with the currently signed-in account
+  // Only load orders when the user is logged in; clear immediately on sign-out
   useEffect(() => {
     if (user?.email) {
-      const nextEmail = user.email.trim().toLowerCase();
-      setEmail(nextEmail);
-      setActiveEmail(nextEmail);
-      setShowEmailForm(false);
+      loadOrders(user.email);
     } else {
-      const saved = localStorage.getItem(EMAIL_STORAGE_KEY) || '';
-      if (!saved) {
-        setEmail('');
-        setActiveEmail('');
-        setOrders([]);
-        setHasLoaded(false);
-        setShowEmailForm(true);
-      }
+      setOrders([]);
+      setError('');
+      setHasLoaded(false);
     }
-  }, [user?.email]);
-
-  // Auto-load orders whenever activeEmail is set
-  useEffect(() => {
-    if (activeEmail) {
-      loadOrders(activeEmail);
-    }
-  }, [activeEmail, loadOrders]);
+  }, [user?.email, loadOrders]);
 
   // Close modal on Escape
   useEffect(() => {
@@ -111,13 +81,8 @@ export default function Orders() {
     return () => window.removeEventListener('keydown', onKey);
   }, [confirmOrder, cancelling]);
 
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    loadOrders(email);
-  };
-
   const handleConfirmCancel = async () => {
-    if (!confirmOrder || cancelling) return;
+    if (!confirmOrder || !user?.email || cancelling) return;
     setCancelling(true);
     try {
       const res = await fetch('/api/cancel-order', {
@@ -125,7 +90,7 @@ export default function Orders() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           orderNumber: confirmOrder.name,
-          email: confirmOrder.email || activeEmail,
+          email: user.email,
           reason: 'Cancelled by customer from Orders list',
         }),
       });
@@ -136,7 +101,6 @@ export default function Orders() {
         return;
       }
 
-      // Immediately update the order in the list
       setOrders((prev) =>
         prev.map((o) =>
           o.id === confirmOrder.id
@@ -153,6 +117,31 @@ export default function Orders() {
     }
   };
 
+  // Strict Login Gate: visitors MUST sign in before viewing any orders
+  if (!user) {
+    return (
+      <div className="container-k py-14 sm:py-20">
+        <div className="auth-card-in mx-auto max-w-md rounded-2xl border border-line bg-white p-8 text-center shadow-xs">
+          <span className="inline-flex items-center rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold tracking-wide text-primary uppercase">
+            Account Required
+          </span>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-ink">Sign in to view your orders</h1>
+          <p className="mt-2.5 text-sm leading-relaxed text-muted">
+            Log in to your kloth account to see your orders, track live shipments, and cancel eligible orders directly.
+          </p>
+          <div className="mt-7 flex flex-col gap-3">
+            <Link to="/signin" state={{ from: '/orders' }} className="btn-primary w-full py-3">
+              Sign In
+            </Link>
+            <Link to="/signup" state={{ from: '/orders' }} className="btn-outline w-full py-3">
+              Create Account
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="container-k">
       <div className="mx-auto max-w-3xl">
@@ -161,80 +150,20 @@ export default function Orders() {
           subtitle="Track your shipments or cancel eligible orders with one click."
         />
 
-        {/* Clear indicator of which email's orders are shown + Refresh & Switch */}
-        {activeEmail && !showEmailForm && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-soft/50 px-4 py-3 text-xs">
-            <span className="text-muted">
-              Showing orders for <span className="font-semibold text-ink">{activeEmail}</span>
-            </span>
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={() => loadOrders(activeEmail)}
-                className="cursor-pointer font-semibold text-ink hover:text-primary"
-              >
-                {loading ? 'Refreshing…' : '↻ Refresh'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowEmailForm(true)}
-                className="cursor-pointer font-semibold text-primary hover:underline"
-              >
-                Switch email
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Only shown if not signed in / no saved email yet (or when clicking Switch) */}
-        {showEmailForm && (
-          <div className="mb-8 rounded-2xl border border-line bg-soft/40 p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-sm font-semibold text-ink">
-                {activeEmail ? 'Check orders for another email' : 'Sign in or enter your checkout email once'}
-              </p>
-              {activeEmail && (
-                <button
-                  type="button"
-                  onClick={() => setShowEmailForm(false)}
-                  className="cursor-pointer text-xs font-medium text-muted hover:text-ink"
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
-            <form
-              onSubmit={handleSearchSubmit}
-              noValidate
-              className="mt-3 flex flex-col gap-2.5 sm:flex-row"
-            >
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError('');
-                }}
-                placeholder="Enter your checkout email"
-                aria-label="Checkout email"
-                className={`input flex-1 bg-white ${error ? 'input-error' : ''}`}
-              />
-              <button type="submit" disabled={loading} className="btn-dark shrink-0 px-6">
-                {loading ? 'Loading…' : 'Show My Orders'}
-              </button>
-            </form>
-            {!user && (
-              <p className="mt-3 text-xs text-muted">
-                Or{' '}
-                <Link to="/auth" className="font-semibold text-primary hover:underline">
-                  sign in with Join KLOTH
-                </Link>{' '}
-                so your orders always appear automatically without typing your email.
-              </p>
-            )}
-          </div>
-        )}
+        {/* Signed-in account bar (locked to logged-in user's email only) */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-soft/50 px-4 py-3 text-xs">
+          <span className="text-muted">
+            Signed in as <span className="font-semibold text-ink">{user.email}</span>
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => loadOrders(user.email)}
+            className="cursor-pointer font-semibold text-ink hover:text-primary"
+          >
+            {loading ? 'Refreshing…' : '↻ Refresh'}
+          </button>
+        </div>
 
         {error && (
           <div
@@ -246,18 +175,13 @@ export default function Orders() {
         )}
 
         {/* Single-Column Vertical Order List */}
-        {loading ? (
+        {loading || !hasLoaded ? (
           <div className="py-16 text-center text-sm text-muted">Loading your orders…</div>
-        ) : !hasLoaded ? (
-          <EmptyState
-            title="View your kloth orders"
-            message="Enter the email you used at checkout above to see your orders, live tracking, and one-click cancellation."
-          />
         ) : orders.length === 0 ? (
           <EmptyState
-            title="No orders found"
-            message={`We couldn't find any orders for ${activeEmail}. Double-check the email used at checkout or start shopping.`}
-            actionLabel="Go to Shop"
+            title="No orders yet"
+            message={`You haven't placed any orders with ${user.email} yet. Explore the collection to get started.`}
+            actionLabel="Start Shopping"
             actionTo="/shop"
           />
         ) : (
