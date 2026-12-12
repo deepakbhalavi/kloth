@@ -355,7 +355,7 @@ export default function Orders() {
 
                       <ul className="mt-4 divide-y divide-line">
                         {order.items.map((item, idx) => {
-                          const productLink = item.productId ? `/product/${item.productId}` : '/shop';
+                          const productLink = `/shop?q=${encodeURIComponent(item.title)}`;
                           return (
                             <li
                               key={`${order.id}-${idx}`}

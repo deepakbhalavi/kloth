@@ -133,9 +133,6 @@ export default async function handler(req, res) {
                   image {
                     url
                   }
-                  product {
-                    handle
-                  }
                 }
               }
             }
@@ -198,7 +195,6 @@ export default async function handler(req, res) {
             quantity: li.node.quantity,
             price: Math.round(Number(li.node.originalUnitPriceSet?.shopMoney?.amount || 0)),
             image: li.node.image?.url || '',
-            productId: li.node.product?.handle ? `sp_${li.node.product.handle}` : '',
           })),
         };
       });
