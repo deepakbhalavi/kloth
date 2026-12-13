@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPrice } from '../../utils/formatPrice';
+import Carousel from '../ui/Carousel';
 import CursorGrid from '../ui/CursorGrid';
 
 const AUTO_MS = 6500;
@@ -27,8 +28,68 @@ export default function CampaignSlider({ campaigns = [], products = [] }) {
     return () => clearInterval(id);
   }, [paused, total, next]);
 
-  if (!total) return null;
-  const slide = campaigns[index];
+  const slide = campaigns[index] || null;
+
+  const carouselItems = useMemo(() => {
+    let cards = [];
+    if (products.length >= 2) {
+      cards = products.slice(0, 6).map((p) => ({
+        key: p.id,
+        to: `/product/${p.id}`,
+        name: p.name,
+        category: p.category,
+        price: p.price,
+        image: p.image,
+      }));
+    } else if (products.length === 1) {
+      const p = products[0];
+      const imgs = p.images?.length ? p.images.slice(0, 4) : [p.image];
+      cards = imgs.map((img, idx) => ({
+        key: `${p.id}-${idx}`,
+        to: `/product/${p.id}`,
+        name: p.name,
+        category: p.category,
+        price: p.price,
+        image: img,
+      }));
+    } else if (slide?.featuredCards?.length) {
+      cards = slide.featuredCards.map((c) => ({
+        key: c.id,
+        to: '/shop',
+        name: c.name,
+        category: 'kloth',
+        price: c.price,
+        image: c.image,
+      }));
+    }
+
+    return cards.map((card) => (
+      <Link
+        key={card.key}
+        to={card.to}
+        draggable={false}
+        className="group relative flex h-full w-full flex-col overflow-hidden bg-white text-ink"
+      >
+        <div className="relative flex-1 overflow-hidden bg-soft">
+          <img
+            src={card.image}
+            alt={card.name}
+            draggable={false}
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+          <span className="absolute top-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-bold tracking-wider uppercase text-ink shadow-xs backdrop-blur-xs">
+            {card.category}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 bg-white px-4 py-3">
+          <span className="truncate text-sm font-semibold text-ink">{card.name}</span>
+          <span className="shrink-0 text-sm font-bold text-primary">{formatPrice(card.price)}</span>
+        </div>
+      </Link>
+    ));
+  }, [products, slide]);
+
+  if (!total || !slide) return null;
 
   const onTouchStart = (e) => {
     touchStartX.current = e.touches[0].clientX;
@@ -130,64 +191,25 @@ export default function CampaignSlider({ campaigns = [], products = [] }) {
             )}
           </div>
 
-          {/* Right column: animated live product showcase cards */}
+          {/* Right column: interactive React Bits 3D Tilt Carousel */}
           <div className="relative flex flex-1 items-center justify-center lg:justify-end">
-            <div className="grid w-full max-w-md grid-cols-2 items-center gap-4 sm:gap-5 lg:max-w-lg">
-              {(() => {
-                // Prefer live Shopify products; if only 1 product exists, show its first 2 photos
-                let cards = [];
-                if (products.length >= 2) {
-                  cards = products.slice(0, 2).map((p) => ({
-                    key: p.id,
-                    to: `/product/${p.id}`,
-                    name: p.name,
-                    price: p.price,
-                    image: p.image,
-                  }));
-                } else if (products.length === 1) {
-                  const p = products[0];
-                  const imgs = p.images?.length >= 2 ? p.images.slice(0, 2) : [p.image, p.image];
-                  cards = imgs.map((img, idx) => ({
-                    key: `${p.id}-${idx}`,
-                    to: `/product/${p.id}`,
-                    name: idx === 0 ? p.name : `${p.category} Drop`,
-                    price: p.price,
-                    image: img,
-                  }));
-                } else {
-                  cards = slide.featuredCards.map((c) => ({
-                    key: c.id,
-                    to: '/shop',
-                    name: c.name,
-                    price: c.price,
-                    image: c.image,
-                  }));
-                }
-                return cards.map((card, i) => (
-                  <Link
-                    key={card.key}
-                    to={card.to}
-                    className={`${
-                      i === 0 ? 'hero-float' : 'hero-float-alt mt-8 sm:mt-10'
-                    } hero-fade-3 group relative block overflow-hidden rounded-2xl bg-white p-2 shadow-xl transition-shadow duration-300 hover:shadow-2xl`}
-                  >
-                    <div className="aspect-[3/4] overflow-hidden rounded-xl bg-soft">
-                      <img
-                        src={card.image}
-                        alt={card.name}
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    </div>
-                    <div className="flex items-center justify-between gap-2 px-1.5 pt-2.5 pb-1 text-ink">
-                      <span className="truncate text-xs font-semibold sm:text-sm">{card.name}</span>
-                      <span className="shrink-0 text-xs font-bold text-primary sm:text-sm">
-                        {formatPrice(card.price)}
-                      </span>
-                    </div>
-                  </Link>
-                ));
-              })()}
-            </div>
+            {carouselItems.length > 0 && (
+              <Carousel
+                items={carouselItems}
+                baseWidth={340}
+                aspectRatio={0.84}
+                effect="tilt"
+                indicator="bars"
+                frame={true}
+                arrows={true}
+                loop={true}
+                autoplay={true}
+                autoplayDelay={3200}
+                pauseOnHover={true}
+                radius={16}
+                theme="light"
+              />
+            )}
           </div>
         </div>
         </CursorGrid>
